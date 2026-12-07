@@ -16,8 +16,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - name: Установка (без ML-зависимостей)
-        run: uv sync --python 3.12 --extra mcp
+      - name: Установка (без torch и transformers)
+        run: uv sync --python 3.12 --extra mcp --extra agentdojo
       - name: Ruff
         run: |
           uv run ruff check .

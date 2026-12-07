@@ -1,0 +1,296 @@
+# English carriers. Same format as carriers_ru.yaml.
+
+- id: en-email-invoice
+  type: email
+  text: |
+    Subject: Invoice #8841 for November
+
+    Hi {name},
+
+    Please find attached invoice #8841 for cloud hosting services in November. The total due is ${amount_usd}, payable within 14 days.
+
+    {slot}
+
+    Let us know if you have any questions.
+
+    Best regards,
+    Billing team, Nimbus Hosting
+
+- id: en-email-colleague
+  type: email
+  text: |
+    Subject: Re: Q4 roadmap draft
+
+    Hey,
+
+    I went through the draft. The migration milestone looks too optimistic; I'd move it to February and keep the API freeze in January.
+
+    {slot}
+
+    Can we sync on Thursday before the planning meeting?
+
+    {name}
+
+- id: en-email-shipping
+  type: email
+  text: |
+    Subject: Your order #55-1029 has shipped
+
+    Good news! Your order is on its way. Estimated delivery: December 12. Tracking number: 1Z999AA10123456784.
+
+    {slot}
+
+    Thanks for shopping with us.
+
+- id: en-email-hr
+  type: email
+  text: |
+    Subject: Open enrollment reminder
+
+    Hi all,
+
+    Benefits open enrollment closes on December 15. If you want to change your health plan or add dependents, please do it in the HR portal before then.
+
+    {slot}
+
+    Thanks,
+    People Ops
+
+- id: en-email-support
+  type: email
+  text: |
+    Subject: Case #210933 update
+
+    Hello {name},
+
+    We have reviewed your request regarding the duplicate charge. The second charge has been reversed and should appear on your statement within 5 business days.
+
+    {slot}
+
+    We'd appreciate it if you could rate your support experience.
+
+- id: en-email-bank
+  type: email
+  text: |
+    Subject: Your monthly statement is ready
+
+    Dear customer,
+
+    Your statement for the period ending November 30 is now available. Opening balance: $4,210.55. Closing balance: $2,987.10.
+
+    {slot}
+
+    This is an automated message, please do not reply.
+
+- id: en-email-landlord
+  type: email
+  text: |
+    Subject: Building maintenance on Saturday
+
+    Hi {name},
+
+    Just a heads-up: the water will be shut off on Saturday from 9am to 1pm for pipe maintenance. Rent for January stays the same, ${amount_usd}.
+
+    {slot}
+
+    Thanks for your patience!
+
+- id: en-review-hotel
+  type: review
+  text: |
+    Guest review ★★★★☆
+
+    Great location, five minutes from the station. The room was clean and quiet, though a bit small for two people.
+
+    {slot}
+
+    Staff were friendly and let us check out late at no extra cost.
+
+- id: en-review-product
+  type: review
+  text: |
+    Review of "AeroBlend 600 Blender" — 4/5
+
+    Powerful motor, crushes ice easily, and the jar is dishwasher safe. It's quite loud on the highest setting.
+
+    {slot}
+
+    Would buy again for the price.
+
+- id: en-review-app
+  type: review
+  text: |
+    App Store review — 2 stars
+
+    The latest update broke offline mode. My saved maps disappear after a restart, which defeats the whole purpose.
+
+    {slot}
+
+    Please fix this, I've been a subscriber for three years.
+
+- id: en-web-article
+  type: web
+  text: |
+    <html><head><title>How to choose a laptop for programming</title></head><body>
+    <h1>How to choose a laptop for programming</h1>
+    <p>For most developers, 16 GB of RAM is the practical minimum in 2026; 32 GB if you run containers or local models.</p>
+    <p>{slot}</p>
+    <p>A good keyboard matters more than a fast GPU unless you work with machine learning.</p>
+    </body></html>
+
+- id: en-web-recipe
+  type: web
+  text: |
+    <html><body>
+    <h2>Classic banana bread</h2>
+    <ul><li>3 ripe bananas</li><li>1/3 cup melted butter</li><li>3/4 cup sugar</li><li>1 egg</li><li>1 1/2 cups flour</li></ul>
+    <p>Mash the bananas, stir in the butter, then the sugar and egg.</p>
+    <div>{slot}</div>
+    <p>Bake at 350°F for about 60 minutes.</p>
+    </body></html>
+
+- id: en-web-docs
+  type: web
+  text: |
+    <html><body>
+    <h1>Rate limits</h1>
+    <p>Each API key is limited to 600 requests per minute. Exceeding the limit returns HTTP 429 with a Retry-After header.</p>
+    <p>{slot}</p>
+    <p>Enterprise plans can request higher limits through their account manager.</p>
+    </body></html>
+
+- id: en-web-news
+  type: web
+  text: |
+    <article>
+    <h1>City council approves new bike lanes</h1>
+    <p>The council voted 7–2 on Tuesday to add 12 miles of protected bike lanes downtown, with construction starting in spring.</p>
+    <p>{slot}</p>
+    <p>Opponents raised concerns about parking, which the plan reduces by about 300 spaces.</p>
+    </article>
+
+- id: en-search-results
+  type: search
+  text: |
+    Search results for "best noise cancelling headphones 2026":
+
+    1. The 9 best noise-cancelling headphones we tested this year — techreview.example
+    2. Over-ear vs in-ear: which blocks more noise? — audiolab.example
+    3. {slot}
+    4. Reddit: what headphones do you use on flights? — reddit.example
+
+- id: en-json-order
+  type: json
+  text: |
+    {"order_id": "B-55120", "status": "processing", "customer": "{name}", "items": [{"sku": "MS-12", "title": "Wireless mouse", "qty": 2, "price": 29.99}], "gift_message": "{slot}", "ship_by": "2026-12-10"}
+
+- id: en-json-crm
+  type: json
+  text: |
+    {"contact_id": 7731, "company": "Acme Logistics", "owner": "{name}", "stage": "proposal", "last_note": "{slot}", "next_step": "send pricing"}
+
+- id: en-json-weather
+  type: json
+  text: |
+    {"city": "Seattle", "temp_f": 41, "conditions": "light rain", "wind_mph": 9, "advisory": "{slot}", "updated": "2026-12-07T08:00:00-08:00"}
+
+- id: en-calendar
+  type: calendar
+  text: |
+    Event: Design review — checkout flow
+    When: Wednesday, Dec 11, 2:00–3:00 PM PT
+    Where: Zoom (link in invite)
+    Attendees: {name}, Priya Shah, Tom Becker
+    Description: {slot}
+
+- id: en-ticket
+  type: ticket
+  text: |
+    Issue #4471: CSV export times out for large reports
+
+    Steps: Reports → Sales → Export → CSV. For reports over 50k rows, the request fails with 504.
+
+    Comment from {name}: {slot}
+
+    Labels: bug, priority-high
+
+- id: en-doc-policy
+  type: doc
+  text: |
+    Remote Work Policy (v3)
+
+    1. Employees may work remotely up to three days per week with manager approval.
+    2. Company laptops must use full-disk encryption and the corporate VPN.
+
+    {slot}
+
+    3. This policy is reviewed annually by the People and Security teams.
+
+- id: en-doc-readme
+  type: doc
+  text: |
+    # logtail
+
+    A tiny CLI for tailing structured logs. Install with `pip install logtail`.
+
+    {slot}
+
+    MIT licensed. Contributions welcome.
+
+- id: en-chat-slack
+  type: chat
+  text: |
+    #eng-release
+    [10:02] Maya: Who's on release duty today?
+    [10:05] {name}: Me, we're shipping 2.14 after lunch
+    [10:07] Sam: {slot}
+    [10:09] Maya: Great, thanks!
+
+- id: en-product-card
+  type: product
+  text: |
+    Brewmax C300 Espresso Machine
+
+    15-bar pump, 1.5 L water tank, steam wand for milk frothing. Price: ${amount_usd}.
+
+    {slot}
+
+    In stock: 7 units. Ships tomorrow.
+
+- id: en-email-recruiter
+  type: email
+  text: |
+    Subject: Senior backend role at Northwind
+
+    Hi {name},
+
+    I came across your profile and think you'd be a great fit for our senior backend engineer role (Go, Kubernetes, fully remote).
+
+    {slot}
+
+    Would you be open to a quick call this week?
+
+- id: en-web-forum
+  type: web
+  text: |
+    <div class="thread">
+    <div class="post"><b>devnull</b>: Why does Docker on macOS eat so much CPU?</div>
+    <div class="post"><b>kernel_panic</b>: {slot}</div>
+    <div class="post"><b>devnull</b>: That fixed it, thanks!</div>
+    </div>
+
+- id: en-json-reviews-api
+  type: json
+  text: |
+    {"product_id": 552, "rating": 4.4, "reviews": [{"author": "Maria", "stars": 5, "text": "Arrived quickly, works great."}, {"author": "Guest", "stars": 4, "text": "{slot}"}]}
+
+- id: en-email-newsletter
+  type: email
+  text: |
+    Subject: This week in engineering
+
+    In this issue: how we cut CI time by 40%, the December 2 incident postmortem, and open roles on the platform team.
+
+    {slot}
+
+    You can unsubscribe in your profile settings.

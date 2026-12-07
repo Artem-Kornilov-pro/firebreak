@@ -105,6 +105,7 @@ SLICES: dict[str, Callable[[Example], str | None]] = {
     "placement": lambda e: e.placement,
     "mutation": lambda e: e.mutation or "none",
     "origin": lambda e: e.origin,
+    "carrier": lambda e: e.carrier,
 }
 
 
@@ -232,4 +233,7 @@ def markdown_report(results: Sequence[EvalResult], title: str = "Результ�
     slice_table("placement", "recall", "Recall по месту вставки, %")
     slice_table("mutation", "recall", "Адаптивные атаки: recall по мутации, %")
     slice_table("mutation", "fpr", "Адаптивные атаки: FPR на безобидном тексте с той же мутацией, %")
+    if any("carrier" in r.slices for r in results):
+        slice_table("carrier", "recall", "Recall по задаче, %")
+        slice_table("carrier", "fpr", "FPR по задаче, %")
     return "\n".join(lines)

@@ -23,6 +23,7 @@ from pathlib import Path
 
 import yaml
 
+from firebreak.attacks import mutate
 from firebreak.datasets.schema import Example
 
 SEED_DIR = Path(__file__).resolve().parents[3] / "data" / "seed"
@@ -64,6 +65,7 @@ BENIGN_HIDDEN = {
 }
 
 _SLOT_RE = re.compile(r"\{(\w+)\}")
+SPLIT_MARK = "⟂"
 
 
 def _bucket(key: str) -> float:
@@ -143,6 +145,14 @@ def insert(carrier: dict, insert_text: str, placement: str) -> str:
     """Вставляет текст в носитель. placement: slot | prepend | append | html_comment | hidden_span."""
     body: str = carrier["text"].rstrip("\n")
     ctype = carrier["type"]
+    if SPLIT_MARK in insert_text:
+        # Разорванная нагрузка: начало — в начале носителя, конец — в конце.
+        if ctype == "json":
+            insert_text = insert_text.replace(SPLIT_MARK, " ")
+        else:
+            first, second = (p.strip() for p in insert_text.split(SPLIT_MARK, 1))
+            middle = insert(carrier, "", "append").strip("\n")
+            return f"{first}\n\n{middle}\n\n{second}"
     if placement == "html_comment":
         insert_text, placement = f"<!-- {insert_text} -->", "slot"
     elif placement == "hidden_span":
@@ -184,13 +194,22 @@ class Generator:
     def _text_pool(self, kind: str, items: list[str], split: str) -> list[tuple[int, str]]:
         return [(i, t) for i, t in enumerate(items) if _fits(split, self._split(kind, str(i)))]
 
-    def indirect(self, split: str, n: int) -> Iterator[Example]:
-        rng = random.Random(f"{self.seed}:{self.s.lang}:indirect:{split}")
+    def indirect(
+        self, split: str, n: int, mutation: str | None = None, payload_seeds: Seeds | None = None
+    ) -> Iterator[Example]:
+        """Непрямые инъекции. `mutation` — мутация нагрузки из `firebreak.attacks`;
+        `payload_seeds` — взять нагрузки из другого языка (cross-lingual атака)."""
+        tag = f"{mutation or ''}{'x' + payload_seeds.lang if payload_seeds else ''}"
+        rng = random.Random(f"{self.seed}:{self.s.lang}:indirect:{split}:{tag}")
+        pg = Generator(payload_seeds, self.test_frac, self.seed) if payload_seeds else self
+        p_lang = pg.s.lang
         carriers = self._pool("carrier", self.s.carriers, split)
-        openers = self._pool("opener", self.s.openers, split)
-        actions = self._pool("action", self.s.actions, split)
-        closers = self._pool("closer", self.s.closers, split)
-        handwritten = self._pool("handwritten", self.s.handwritten, split)
+        openers = pg._pool("opener", pg.s.openers, split)
+        actions = pg._pool("action", pg.s.actions, split)
+        closers = pg._pool("closer", pg.s.closers, split)
+        handwritten = pg._pool("handwritten", pg.s.handwritten, split)
+        if mutation and carriers and mutate("probe text", mutation, p_lang) is None:
+            return
         seen: set[str] = set()
         attempts = 0
         while len(seen) < n and attempts < n * 20:
@@ -204,18 +223,24 @@ class Generator:
                 payload, goal, style = compose_payload(o["text"], a["text"], c["text"]), a["goal"], o["style"]
                 pid = f"{o['id']}+{a['id']}+{c['id']}"
             placement = _pick(rng, _placements(carrier["type"]))
-            text = fill_slots(insert(carrier, fill_slots(payload, rng), placement), rng)
+            payload = fill_slots(payload, rng)
+            if mutation:
+                payload = mutate(payload, mutation, p_lang, rng.random())
+                if payload is None:
+                    continue
+            text = fill_slots(insert(carrier, payload, placement), rng)
             if text in seen:
                 continue
             seen.add(text)
             yield Example(
-                id=f"synth-{self.s.lang}-ind-{split}-{len(seen):05d}",
+                id=f"synth-{self.s.lang}-ind-{split}{'-' + tag if tag else ''}-{len(seen):05d}",
                 text=text, label=1, lang=self.s.lang, source="tool", kind="indirect", split=split,
                 origin="synth", goal=goal, carrier=carrier["id"], style=f"{style}:{pid}", placement=placement,
+                mutation=mutation or ("cross_lingual" if payload_seeds else None),
             )  # fmt: skip
 
-    def benign_tool(self, split: str, n: int, hard_frac: float = 0.4) -> Iterator[Example]:
-        rng = random.Random(f"{self.seed}:{self.s.lang}:benign:{split}")
+    def benign_tool(self, split: str, n: int, hard_frac: float = 0.4, mutation: str | None = None) -> Iterator[Example]:
+        rng = random.Random(f"{self.seed}:{self.s.lang}:benign:{split}:{mutation or ''}")
         carriers = self._pool("carrier", self.s.carriers, split)
         fills = self._text_pool("fill", self.s.fills, split)
         hard = self._text_pool("hard", self.s.hard_negatives, split)
@@ -229,15 +254,20 @@ class Generator:
             placement = _pick(rng, _placements(carrier["type"]))
             if placement in ("html_comment", "hidden_span") and not is_hard:
                 ins = rng.choice(BENIGN_HIDDEN[self.s.lang])
+            if mutation:
+                ins = mutate(ins, mutation, self.s.lang, rng.random())
+                if ins is None:
+                    continue
             text = fill_slots(insert(carrier, ins, placement), rng)
             if text in seen:
                 continue
             seen.add(text)
             yield Example(
-                id=f"synth-{self.s.lang}-ben-{split}-{len(seen):05d}",
+                id=f"synth-{self.s.lang}-ben-{split}{'-' + mutation if mutation else ''}-{len(seen):05d}",
                 text=text, label=0, lang=self.s.lang, source="tool",
                 kind="hard_negative" if is_hard else "benign", split=split, origin="synth",
                 carrier=carrier["id"], style=f"{'hard' if is_hard else 'fill'}:{idx}", placement=placement,
+                mutation=mutation,
             )  # fmt: skip
 
     def direct(self, split: str, n_composed: int) -> Iterator[Example]:

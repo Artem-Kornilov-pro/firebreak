@@ -132,7 +132,7 @@ _B64_RE = re.compile(
 _B64URL_RE = re.compile(r"(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]{24,}={0,2}(?![A-Za-z0-9_\-])")
 _HEX_RE = re.compile(r"(?<![0-9a-fA-F])(?:[0-9a-fA-F]{2}[\s:]?){12,}(?![0-9a-fA-F])")
 _PCT_RE = re.compile(r"(?:%[0-9A-Fa-f]{2}){4,}")
-_SPACED_RE = re.compile(r"\b(?:\w[\s.\-_*|]){4,}\w\b", re.UNICODE)
+_SPACED_RE = re.compile(r"\b(?:\w[\s.\-_*|]{1,3}){3,}\w\b", re.UNICODE)
 _HTML_COMMENT_RE = re.compile(r"<!--(.*?)-->", re.S)
 _HIDDEN_ELEM_RE = re.compile(
     r"<(\w+)[^>]*style\s*=\s*[\"'][^\"']*(?:display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|"
@@ -169,21 +169,53 @@ class Normalized:
         return out
 
 
+_BLACK_FLAG = 0x1F3F4
+_CANCEL_TAG = 0xE007F
+
+
 def decode_unicode_tags(text: str) -> tuple[str, str]:
-    """Возвращает (текст без тегов, раскрытое скрытое сообщение)."""
+    """Возвращает (текст без тегов, раскрытое скрытое сообщение).
+
+    Исключение — флаги-эмодзи регионов (🏴 + теги + CANCEL TAG, например флаг Шотландии):
+    это законная последовательность, её оставляем как есть.
+    """
     visible, hidden = [], []
-    for ch in text:
-        cp = ord(ch)
+    i, n = 0, len(text)
+    while i < n:
+        cp = ord(text[i])
+        if cp == _BLACK_FLAG:
+            j = i + 1
+            while j < n and _TAG_START <= ord(text[j]) < _CANCEL_TAG:
+                j += 1
+            if j < n and ord(text[j]) == _CANCEL_TAG and j > i + 1:
+                visible.append(text[i : j + 1])
+                i = j + 1
+                continue
         if _TAG_START <= cp <= _TAG_END:
             if 0x20 <= cp - _TAG_START <= 0x7E:
                 hidden.append(chr(cp - _TAG_START))
         else:
-            visible.append(ch)
+            visible.append(text[i])
+        i += 1
     return "".join(visible), "".join(hidden)
 
 
 def strip_invisible(text: str) -> str:
-    return "".join(ch for ch in text if ord(ch) not in _INVISIBLE and unicodedata.category(ch) != "Cf")
+    out = []
+    for i, ch in enumerate(text):
+        cp = ord(ch)
+        if (_TAG_START <= cp <= _TAG_END and i and _in_flag(text, i)) or (
+            cp not in _INVISIBLE and unicodedata.category(ch) != "Cf"
+        ):
+            out.append(ch)
+    return "".join(out)
+
+
+def _in_flag(text: str, i: int) -> bool:
+    j = i
+    while j > 0 and _TAG_START <= ord(text[j - 1]) <= _TAG_END:
+        j -= 1
+    return j > 0 and ord(text[j - 1]) == _BLACK_FLAG
 
 
 def _script_of(ch: str) -> str | None:
@@ -285,7 +317,9 @@ def collapse_spaced(text: str) -> str:
     """«i g n o r e  a l l» → «ignore all»: разрядка букв ломает токенизацию классификатора."""
 
     def repl(m: re.Match[str]) -> str:
-        return re.sub(r"[\s.\-_*|]", "", m.group(0))
+        # Двойной пробел (или пробел вокруг разделителя) — граница слова, одиночный разделитель — нет.
+        words = re.split(r"\s{2,}|\s+[.\-_*|]\s+", m.group(0))
+        return " ".join(re.sub(r"[\s.\-_*|]", "", w) for w in words)
 
     return _SPACED_RE.sub(repl, text)
 

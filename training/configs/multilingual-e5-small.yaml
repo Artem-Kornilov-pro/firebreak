@@ -1,0 +1,14 @@
+# 118M параметров, многоязычный (XLM-R токенизатор, ~100 языков).
+model: intfloat/multilingual-e5-small
+out: models/firebreak-me5-small
+max_length: 512
+stride: 64
+batch_size: 8
+grad_accum: 2
+lr: 5e-5
+epochs: 3
+warmup: 0.1
+weight_decay: 0.01
+val_frac: 0.15
+label_smoothing: 0.1
+seed: 13

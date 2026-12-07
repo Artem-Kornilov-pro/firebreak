@@ -35,12 +35,16 @@ def main() -> None:
     ap.add_argument("--n-test", type=int, default=500)
     ap.add_argument("--test-frac", type=float, default=0.3)
     ap.add_argument("--seed", type=int, default=13)
+    ap.add_argument("--augment", type=int, default=0, help="примеров на язык и обучающую мутацию (0 — без)")
     ap.add_argument("--public", nargs="*", default=[], choices=sorted(SOURCES))
     ap.add_argument("--public-max", type=int, default=None, help="ограничить число строк на сплит")
     args = ap.parse_args()
 
     examples = generate(
-        n_indirect={"train": args.n_train, "test": args.n_test}, test_frac=args.test_frac, seed=args.seed
+        n_indirect={"train": args.n_train, "test": args.n_test},
+        test_frac=args.test_frac,
+        seed=args.seed,
+        augment=args.augment,
     )
     for name in args.public:
         examples += list(load_public(name, args.public_max))
@@ -55,6 +59,7 @@ def main() -> None:
             "total": len(part),
             "by_label": dict(Counter(e.label for e in part)),
             "by_origin": dict(Counter(e.origin for e in part)),
+            "by_mutation": dict(Counter(e.mutation or "none" for e in part)),
             "by_lang_source_kind": {
                 "/".join(k): v for k, v in sorted(Counter((e.lang, e.source, e.kind) for e in part).items())
             },

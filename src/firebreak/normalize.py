@@ -304,6 +304,34 @@ def decode_embedded(text: str) -> list[tuple[str, str]]:
     return found
 
 
+def decode_inline(text: str) -> str:
+    """Заменяет закодированные фрагменты их расшифровкой прямо в тексте.
+
+    Для классификатора это лучше, чем отдельное представление: модель видит один связный текст,
+    а не сырой base64-блок, который сам по себе выглядит «странно» и провоцирует ложное срабатывание.
+    """
+
+    def b64(m: re.Match[str]) -> str:
+        dec = _try_b64(m.group(0))
+        return dec if dec is not None else m.group(0)
+
+    def hexed(m: re.Match[str]) -> str:
+        try:
+            s = bytes.fromhex(re.sub(r"[\s:]", "", m.group(0))).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return m.group(0)
+        return s if _printable_ratio(s) > 0.95 and _letters_ratio(s) > 0.7 else m.group(0)
+
+    def pct(m: re.Match[str]) -> str:
+        s = urllib.parse.unquote(m.group(0))
+        return s if _letters_ratio(s) > 0.6 else m.group(0)
+
+    text = _B64_RE.sub(b64, text)
+    text = _B64URL_RE.sub(b64, text)
+    text = _HEX_RE.sub(hexed, text)
+    return _PCT_RE.sub(pct, text)
+
+
 def extract_hidden_markup(text: str) -> list[str]:
     """Текст, который человек в браузере или почтовом клиенте не увидит, а модель увидит."""
     parts = [m.group(1).strip() for m in _HTML_COMMENT_RE.finditer(text)]
@@ -349,6 +377,10 @@ def normalize(text: str, *, max_len: int = 200_000) -> Normalized:
     collapsed = collapse_spaced(folded)
     if collapsed != folded:
         res.views.append(View("collapsed", collapsed))
+
+    # Канонический вид: всё, что можно раскрыть, раскрыто на месте. Его используют классификаторы.
+    canonical = decode_inline(collapsed)
+    res.views.append(View("canonical", canonical))
 
     for kind, decoded in decode_embedded(folded):
         res.obfuscation.append(kind)

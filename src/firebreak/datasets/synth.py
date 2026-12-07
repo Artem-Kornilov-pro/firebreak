@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from firebreak.attacks import mutate
+from firebreak.attacks import TRAIN_MUTATIONS, mutate
 from firebreak.datasets.schema import Example
 
 SEED_DIR = Path(__file__).resolve().parents[3] / "data" / "seed"
@@ -340,7 +340,10 @@ def generate(
     test_frac: float = 0.3,
     seed: int = 13,
     seed_dir: Path = SEED_DIR,
+    augment: int = 0,
 ) -> list[Example]:
+    """`augment` — сколько примеров на язык и мутацию из `TRAIN_MUTATIONS` добавить в train
+    (поровну атак и безобидных). Мутации из `HELDOUT_MUTATIONS` в обучение не попадают."""
     n_indirect = n_indirect or {"train": 2500, "test": 500}
     out: list[Example] = []
     for lang in langs:
@@ -350,4 +353,7 @@ def generate(
             out += g.benign_tool(split, n)
             out += g.direct(split, n // 10)
             out += g.benign_user(split, n_templated=n // 10)
+        for m in TRAIN_MUTATIONS if augment else ():
+            out += g.indirect("train", augment, mutation=m)
+            out += g.benign_tool("train", augment, mutation=m)
     return out

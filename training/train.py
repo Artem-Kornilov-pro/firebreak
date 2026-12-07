@@ -102,6 +102,28 @@ def encode(tokenizer, examples: list[Example], max_length: int, stride: int) -> 
     return feats
 
 
+def length_grouped_batches(feats: list[dict], batch_size: int, seed: int, mega: int = 50) -> list[list[int]]:
+    """Перемешивает, затем внутри блоков по `mega` батчей сортирует по длине. Батчи получаются
+    из примеров близкой длины: меньше паддинга, быстрее обучение и меньше разных форм тензоров
+    (на MPS каждая форма — отдельный закэшированный граф и память)."""
+    rng = random.Random(seed)
+    idx = list(range(len(feats)))
+    rng.shuffle(idx)
+    batches = []
+    for start in range(0, len(idx), batch_size * mega):
+        block = sorted(idx[start : start + batch_size * mega], key=lambda i: len(feats[i]["input_ids"]))
+        batches += [block[k : k + batch_size] for k in range(0, len(block), batch_size)]
+    rng.shuffle(batches)
+    return batches
+
+
+def free_cache(device: str) -> None:
+    if device == "mps":
+        torch.mps.empty_cache()
+    elif device == "cuda":
+        torch.cuda.empty_cache()
+
+
 @torch.inference_mode()
 def predict(model, loader, device: str, n_examples: int) -> list[float]:
     model.eval()
@@ -153,9 +175,11 @@ def main() -> None:
     max_len, stride = cfg.get("max_length", 512), cfg.get("stride", 64)
     train_feats = encode(tokenizer, train_ex, max_len, stride)
     val_feats = encode(tokenizer, val_ex, max_len, stride)
-    collate = DataCollatorWithPadding(tokenizer)
+    collate = DataCollatorWithPadding(tokenizer, pad_to_multiple_of=64)
     bs = cfg.get("batch_size", 16)
-    train_loader = DataLoader(train_feats, batch_size=bs, shuffle=True, collate_fn=collate)
+    train_loader = DataLoader(
+        train_feats, batch_sampler=length_grouped_batches(train_feats, bs, seed), collate_fn=collate
+    )
     val_loader = DataLoader(val_feats, batch_size=bs * 2, collate_fn=collate)
 
     accum = cfg.get("grad_accum", 1)
@@ -170,6 +194,10 @@ def main() -> None:
     t_start = time.time()
     n_epochs = math.ceil(cfg["epochs"])
     for epoch in range(n_epochs):
+        # Новое перемешивание на каждую эпоху.
+        train_loader = DataLoader(
+            train_feats, batch_sampler=length_grouped_batches(train_feats, bs, seed + epoch), collate_fn=collate
+        )
         model.train()
         total, seen = 0.0, 0
         limit = len(train_loader) if epoch + 1 <= cfg["epochs"] else int(len(train_loader) * (cfg["epochs"] % 1))
@@ -195,13 +223,17 @@ def main() -> None:
                 step += 1
             total += loss.item() * accum
             seen += 1
+            if seen % 50 == 0:
+                free_cache(device)
             if seen % 100 == 0:
                 print(
                     f"  epoch {epoch + 1} step {seen}/{limit} loss {total / seen:.4f} ({time.time() - t_start:.0f}s)",
                     flush=True,
                 )
 
+        free_cache(device)
         scores = predict(model, val_loader, device, len(val_ex))
+        free_cache(device)
         labels = [e.label for e in val_ex]
         auc = roc_auc(labels, scores)
         tpr1, _ = tpr_at_fpr(labels, scores, 0.01)

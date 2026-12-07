@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Данные и модели (собираются скриптами)
+data/raw/
+data/processed/
+models/
+runs/
+wandb/
+*.safetensors
+*.bin
+
+# Локальное окружение
+.env
+.DS_Store
+.idea/
+.vscode/
+
+# Служебные файлы ассистентов
+CLAUDE.md
+AGENTS.md
+.claude/

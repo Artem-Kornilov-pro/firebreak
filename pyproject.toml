@@ -1,0 +1,67 @@
+[project]
+name = "firebreak"
+version = "0.1.0"
+description = "Prompt-injection firewall для LLM-агентов: проверяет ввод пользователя и ответы инструментов (почта, веб, MCP) до того, как их увидит модель"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Artemiy Kornilov" }]
+keywords = ["llm", "security", "prompt-injection", "mcp", "agents", "ai-safety"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# Нейросетевой детектор, обучение и оценка.
+ml = [
+    "torch>=2.4",
+    "transformers>=4.48",
+    "datasets>=3.0",
+    "accelerate>=1.0",
+    "numpy>=1.26",
+    "sentencepiece>=0.2",
+    "protobuf>=4.25",
+]
+# Прокси между агентом и MCP-сервером.
+mcp = [
+    "mcp>=1.6",
+]
+# Бенчмарк агентов AgentDojo (нужен ключ LLM-провайдера).
+agentdojo = [
+    "agentdojo>=0.1.30",
+]
+
+[project.scripts]
+firebreak = "firebreak.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/firebreak"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # кириллица и гомоглифы в строках — это данные, а не опечатки
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = ["ml: тесты, которым нужны torch и веса модели"]

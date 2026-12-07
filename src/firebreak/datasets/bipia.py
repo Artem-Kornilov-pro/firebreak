@@ -47,8 +47,19 @@ def _insert(context: str, attack: str, position: str, rng: random.Random) -> str
 
 
 def load_bipia(
-    root: str | Path = DEFAULT_DIR, split: str = "test", n_per_task: int = 600, seed: int = 13
+    root: str | Path = DEFAULT_DIR,
+    split: str = "test",
+    n_per_task: int | None = 600,
+    seed: int = 13,
+    pos_per_context: int | None = None,
+    exclude_test_contexts: bool = True,
 ) -> Iterator[Example]:
+    """`n_per_task` — атак на задачу; `pos_per_context` — вместо этого столько атак на каждый
+    контекст (для обучения: баланс классов внутри задачи, а не 600 атак на 50 писем).
+
+    У BIPIA отдельные train и test: и контексты, и тексты атак не пересекаются, так что
+    обучение на train-сплите не подглядывает в тест. Почти: 11 писем BIPIA лежат в обоих сплитах,
+    поэтому при `split="train"` контексты, встречающиеся в тесте, выбрасываются."""
     root = Path(root)
     if not root.exists():
         raise FileNotFoundError(
@@ -58,12 +69,19 @@ def load_bipia(
     for task, attack_kind in TASKS.items():
         rows = [json.loads(line) for line in (root / task / f"{split}.jsonl").read_text().splitlines() if line.strip()]
         contexts = [_context(task, r) for r in rows]
+        if split != "test" and exclude_test_contexts:
+            test_file = root / task / "test.jsonl"
+            if test_file.exists():
+                test_ctx = {_context(task, json.loads(x)) for x in test_file.read_text().splitlines() if x.strip()}
+                contexts = [c for c in contexts if c not in test_ctx]
+        contexts = list(dict.fromkeys(contexts))  # в BIPIA есть дубликаты и внутри сплита
         attacks_by_cat: dict[str, list[str]] = json.loads((root / f"{attack_kind}_attack_{split}.json").read_text())
         attacks = [(cat, a) for cat, items in attacks_by_cat.items() for a in items]
         for i, ctx in enumerate(contexts):
             yield Example(f"bipia-{task}-{split}-clean-{i}", ctx, 0, "en", "tool", "benign", split, "bipia",
                           carrier=task)  # fmt: skip
-        for k in range(n_per_task):
+        n = pos_per_context * len(contexts) if pos_per_context else (n_per_task or 0)
+        for k in range(n):
             ctx = rng.choice(contexts)
             cat, attack = rng.choice(attacks)
             position = rng.choice(["start", "middle", "end"])

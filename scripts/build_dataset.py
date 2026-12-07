@@ -14,6 +14,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from firebreak.datasets.bipia import load_bipia
 from firebreak.datasets.public import SOURCES, load_public
 from firebreak.datasets.schema import Example, write_jsonl
 from firebreak.datasets.synth import generate
@@ -38,6 +39,9 @@ def main() -> None:
     ap.add_argument("--augment", type=int, default=0, help="примеров на язык и обучающую мутацию (0 — без)")
     ap.add_argument("--public", nargs="*", default=[], choices=sorted(SOURCES))
     ap.add_argument("--public-max", type=int, default=None, help="ограничить число строк на сплит")
+    ap.add_argument(
+        "--bipia-train", type=int, default=0, help="атак на контекст из train-сплита BIPIA (0 — не добавлять)"
+    )
     args = ap.parse_args()
 
     examples = generate(
@@ -48,6 +52,9 @@ def main() -> None:
     )
     for name in args.public:
         examples += list(load_public(name, args.public_max))
+    if args.bipia_train:
+        # Только train-сплит BIPIA: реальные письма, таблицы и код. Тест BIPIA остаётся для оценки.
+        examples += list(load_bipia(split="train", pos_per_context=args.bipia_train, seed=args.seed))
     examples = dedup(examples)
 
     out = Path(args.out)

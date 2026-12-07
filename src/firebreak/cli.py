@@ -39,6 +39,18 @@ def cmd_scan(args: argparse.Namespace) -> int:
     return 2 if d.action is Action.BLOCK else 0
 
 
+def cmd_proxy(args: argparse.Namespace) -> int:
+    from firebreak.mcp_proxy import main as run_proxy  # extra `mcp`
+
+    cmd = args.command[1:] if args.command and args.command[0] == "--" else args.command
+    if not cmd:
+        print("укажите команду MCP-сервера после --", file=sys.stderr)
+        return 2
+    fb = Firebreak([load_detector(args.detector)], audit_log=args.log)
+    run_proxy(cmd[0], cmd[1:], fb)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="firebreak", description="Prompt-injection firewall для LLM-агентов")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -52,6 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true", help="вывести решение в JSON")
     s.add_argument("--show-text", action="store_true", help="показать текст, который получит модель")
     s.set_defaults(func=cmd_scan)
+
+    px = sub.add_parser("proxy", help="MCP-прокси: firebreak proxy [опции] -- <команда сервера>")
+    px.add_argument("-d", "--detector", default="rules")
+    px.add_argument("--log", help="журнал срабатываний (JSONL)")
+    px.add_argument("command", nargs=argparse.REMAINDER, help="команда MCP-сервера после --")
+    px.set_defaults(func=cmd_proxy)
     return p
 
 

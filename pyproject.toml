@@ -61,7 +61,12 @@ target-version = "py312"
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]  # кириллица и гомоглифы в строках — это данные, а не опечатки
 
+[tool.ruff.lint.per-file-ignores]
+# Регулярные выражения читаются лучше одной строкой, чем разрезанными на части.
+"src/firebreak/detectors/rules.py" = ["E501"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = ["ml: тесты, которым нужны torch и веса модели"]

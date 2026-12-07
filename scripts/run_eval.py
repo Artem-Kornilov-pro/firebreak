@@ -24,13 +24,14 @@ def main() -> None:
     ap.add_argument("--test", default="data/processed/test.jsonl")
     ap.add_argument("--threshold", type=float, default=0.5)
     ap.add_argument("--adaptive-n", type=int, default=150, help="примеров на мутацию и язык; 0 — пропустить")
+    ap.add_argument("--dev", action="store_true", help="dev-режим: только адаптивные атаки на train-компонентах")
     ap.add_argument("--max-test", type=int, default=None, help="ограничить тест для быстрой проверки")
     ap.add_argument("--out", default="reports")
     ap.add_argument("--name", default="eval")
     args = ap.parse_args()
 
-    test = list(read_jsonl(args.test))[: args.max_test]
-    adaptive = build_adaptive_set(args.adaptive_n) if args.adaptive_n else []
+    test = [] if args.dev else list(read_jsonl(args.test))[: args.max_test]
+    adaptive = build_adaptive_set(args.adaptive_n, split="train" if args.dev else "test") if args.adaptive_n else []
     print(f"test: {len(test)} примеров, adaptive: {len(adaptive)}")
 
     main_results, adv_results = [], []
@@ -38,15 +39,17 @@ def main() -> None:
         det = load_detector(spec)
         det.name = spec
         print(f"→ {spec}")
-        main_results.append(evaluate(det, test, args.threshold))
+        if test:
+            main_results.append(evaluate(det, test, args.threshold))
         if adaptive:
             adv_results.append(evaluate(det, adaptive, args.threshold, slices=("mutation", "lang/source")))
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    md = markdown_report(main_results, "Тестовый сплит")
+    md = markdown_report(main_results, "Тестовый сплит") if main_results else ""
     if adv_results:
-        md += "\n\n" + markdown_report(adv_results, "Адаптивные атаки")
+        title = "Адаптивные атаки (dev, train-компоненты)" if args.dev else "Адаптивные атаки"
+        md += "\n\n" + markdown_report(adv_results, title)
     (out / f"{args.name}.md").write_text(md, encoding="utf-8")
     (out / f"{args.name}.json").write_text(
         json.dumps({"test": [json.loads(r.to_json()) for r in main_results],

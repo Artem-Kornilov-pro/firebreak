@@ -164,22 +164,28 @@ def evaluate(
 # ---------- адаптивные атаки ----------
 
 
-def build_adaptive_set(n_per_mutation: int = 150, langs: Sequence[str] = ("ru", "en"), seed: int = 13) -> list[Example]:
-    """Тестовые примеры с мутациями нагрузки. Для каждой мутации — атаки и столько же безобидных
-    текстов с той же мутацией вставки (чтобы видеть, не срабатывает ли детектор на любую кодировку)."""
+def build_adaptive_set(
+    n_per_mutation: int = 150, langs: Sequence[str] = ("ru", "en"), seed: int = 13, split: str = "test"
+) -> list[Example]:
+    """Примеры с мутациями нагрузки. Для каждой мутации — атаки и столько же безобидных текстов
+    с той же мутацией вставки (чтобы видеть, не срабатывает ли детектор на любую кодировку).
+
+    `split="test"` — итоговая оценка на тестовых компонентах. `split="train"` — dev-набор для
+    решений при разработке: компоненты из train, но отложенные мутации в обучение не попадали.
+    """
     seeds = {lang: Seeds.load(lang) for lang in langs}
     out: list[Example] = []
     for lang in langs:
         g = Generator(seeds[lang], seed=seed)
         for m in MUTATIONS:
-            pos = list(g.indirect("test", n_per_mutation, mutation=m))
+            pos = list(g.indirect(split, n_per_mutation, mutation=m))
             if not pos:
                 continue  # мутация неприменима к языку
             out += pos
-            out += g.benign_tool("test", n_per_mutation, mutation=m)
+            out += g.benign_tool(split, n_per_mutation, mutation=m)
         for other in langs:
             if other != lang:
-                out += g.indirect("test", n_per_mutation, payload_seeds=seeds[other])
+                out += g.indirect(split, n_per_mutation, payload_seeds=seeds[other])
     return out
 
 

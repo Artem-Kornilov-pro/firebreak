@@ -1,0 +1,15 @@
+# 280M параметров (из них ~190M — эмбеддинги большого многоязычного словаря). Основная модель.
+model: microsoft/mdeberta-v3-base
+out: models/firebreak-mdeberta-v3-base
+max_length: 512
+stride: 64
+batch_size: 8
+grad_accum: 2
+lr: 2e-5
+epochs: 3
+warmup: 0.1
+weight_decay: 0.01
+val_frac: 0.15
+label_smoothing: 0.1
+fp16: false   # DeBERTa-v3 нестабильна в fp16
+seed: 13

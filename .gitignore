@@ -10,7 +10,7 @@ build/
 
 # Данные и модели (собираются скриптами)
 data/raw/
-data/processed/
+data/processed*/
 models/
 runs/
 wandb/

@@ -41,7 +41,11 @@ def main() -> None:
         print(f"bipia: {len(bipia)} (атак {sum(e.label for e in bipia)})")
     main_results, adv_results, bipia_results = [], [], []
     for spec in args.detectors:
-        det = load_detector(spec)
+        try:
+            det = load_detector(spec)
+        except Exception as exc:  # модель не обучилась или не скачана — считаем остальные
+            print(f"пропускаю {spec}: {type(exc).__name__}: {exc}", flush=True)
+            continue
         det.name = spec
         print(f"→ {spec}")
         if test:

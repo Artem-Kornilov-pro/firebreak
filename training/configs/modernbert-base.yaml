@@ -3,8 +3,8 @@ model: answerdotai/ModernBERT-base
 out: models/firebreak-modernbert-base
 max_length: 512
 stride: 64
-batch_size: 8
-grad_accum: 2
+batch_size: 4
+grad_accum: 4
 lr: 3e-5
 epochs: 3
 warmup: 0.1

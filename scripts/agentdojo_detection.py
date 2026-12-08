@@ -106,7 +106,11 @@ def main() -> None:
 
     results = []
     for spec in args.detectors:
-        det = load_detector(spec)
+        try:
+            det = load_detector(spec)
+        except Exception as exc:  # модель не обучилась или не скачана — считаем остальные
+            print(f"пропускаю {spec}: {type(exc).__name__}: {exc}", flush=True)
+            continue
         det.name = spec
         results.append(evaluate(det, data, args.threshold, slices=("mutation", "origin")))
         print(f"→ {spec}: {json.dumps({k: round(v, 4) for k, v in results[-1].overall.items()})}")

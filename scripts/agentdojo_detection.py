@@ -105,6 +105,7 @@ def main() -> None:
     print(f"ответов инструментов: {len(data)} (с атакой {pos}, чистых {len(data) - pos})")
 
     results = []
+    print(f"детекторов: {len(args.detectors)}", flush=True)
     for spec in args.detectors:
         try:
             det = load_detector(spec)

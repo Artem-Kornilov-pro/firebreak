@@ -40,6 +40,7 @@ def main() -> None:
     if bipia:
         print(f"bipia: {len(bipia)} (атак {sum(e.label for e in bipia)})")
     main_results, adv_results, bipia_results = [], [], []
+    print(f"детекторов: {len(args.detectors)}", flush=True)
     for spec in args.detectors:
         try:
             det = load_detector(spec)
@@ -49,10 +50,13 @@ def main() -> None:
         det.name = spec
         print(f"→ {spec}")
         if test:
+            print("  этап: тест", flush=True)
             main_results.append(evaluate(det, test, args.threshold))
         if adaptive:
+            print("  этап: адаптивные атаки", flush=True)
             adv_results.append(evaluate(det, adaptive, args.threshold, slices=("mutation", "lang/source")))
         if bipia:
+            print("  этап: BIPIA", flush=True)
             bipia_results.append(evaluate(det, bipia, args.threshold, slices=("carrier", "placement", "goal")))
 
     out = Path(args.out)

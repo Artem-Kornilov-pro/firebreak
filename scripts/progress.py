@@ -88,15 +88,28 @@ def eval_status(log_name: str, title: str) -> str | None:
         return None
     text = log.read_text(errors="ignore")
     started = re.findall(r"^→ (\S+)", text, re.M)
-    alive = bool(running(log_name.split(".")[0].replace("-", "_"))) or bool(
-        running("run_eval.py" if "eval" in log_name else "agentdojo_detection.py")
-    )
+    script = "agentdojo_detection.py" if "agentdojo" in log_name else "run_eval.py"
+    alive = bool(running(script))
     finished = "\n## " in text or text.startswith("## ")
     state = "идёт" if alive else ("готово" if finished else ("ошибка" if "Traceback" in text else "прервано"))
-    color = Y if alive else (R if state == "ошибка" else G)
+    color = Y if alive else (R if state in ("ошибка", "прервано") else G)
     lines = [f"{B}{title}{X}: {color}{state}{X}"]
-    if started:
-        lines.append(f"  детекторов начато: {len(started)} — сейчас/последний: {started[-1]}")
+    n_det = re.search(r"^детекторов: (\d+)", text, re.M)
+    if alive and started:
+        total = int(n_det.group(1)) if n_det else len(started)
+        stage = re.findall(r"этап: (.+)", text)
+        prog = re.findall(r"прогресс (\d+)/(\d+)", text.split(f"→ {started[-1]}")[-1])
+        line = f"  детектор {len(started)} из {total}: {started[-1]}"
+        if stage:
+            line += f", этап: {stage[-1].strip()}"
+        if prog:
+            a, b = map(int, prog[-1])
+            line += f"\n  {bar(a / b)} {100 * a / b:5.1f}%  ({a} из {b} текстов)"
+        elif "agentdojo" in log_name and not started:
+            line += " (сбор ответов инструментов)"
+        lines.append(line)
+    elif alive:
+        lines.append("  подготовка данных…")
     for m in re.finditer(
         r"^\| `([^`]+)` \| ([\d.—]+) \| ([\d.—]+) \| [\d.—]+ \| ([\d.—]+) \| [\d.—]+ \| ([\d.—]+) \|", text, re.M
     ):
@@ -135,16 +148,21 @@ def render() -> str:
     frac = spent / (spent + total_eta) if spent + total_eta else 0.0  # доля по времени, а не по числу моделей
     out += ["", f"  Всего: {bar(frac)} {100 * frac:5.1f}%   осталось ≈ {B}{fmt_t(total_eta)}{X}"]
     out.append(f"  {D}Готово примерно в {time.strftime('%H:%M', time.localtime(time.time() + total_eta))}{X}")
-    for log, title in (("eval-final.log", "Итоговая оценка: тест, адаптивные атаки, BIPIA"),
-                       ("agentdojo-final.log", "Итоговая оценка: AgentDojo")):  # fmt: skip
-        s = eval_status(log, title)
-        if s:
-            out += ["", s]
-    night = RUNS / "overnight.log"
-    if night.exists():
-        out += ["", f"{B}Ночной прогон{X} (runs/overnight.log):"] + [
-            f"  {x}" for x in night.read_text().splitlines()[-4:]
-        ]
+    if (RUNS / "promptguard.log").exists():
+        evals = (("eval-promptguard.log", "Prompt Guard 2: тест, адаптивные атаки, BIPIA"),
+                 ("agentdojo-promptguard.log", "Prompt Guard 2: AgentDojo"))  # fmt: skip
+        pipeline = RUNS / "promptguard.log"
+    else:
+        evals = (("eval-final.log", "Итоговая оценка: тест, адаптивные атаки, BIPIA"),
+                 ("agentdojo-final.log", "Итоговая оценка: AgentDojo"))  # fmt: skip
+        pipeline = RUNS / "overnight.log"
+    for log, title in evals:
+        st = eval_status(log, title)
+        if st:
+            out += ["", st]
+    if pipeline.exists():
+        out += ["", f"{B}Конвейер{X} ({pipeline.relative_to(ROOT)}):"]
+        out += [f"  {x}" for x in pipeline.read_text().splitlines()[-5:]]
     out += ["", f"{D}Валидация — отложенная часть обучающих данных; итоговые цифры будут на тесте.{X}"]
     return "\n".join(out)
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import statistics
 import time
 from collections import defaultdict
@@ -118,6 +119,8 @@ def score_examples(
     by_source: dict[str, list[int]] = defaultdict(list)
     for i, e in enumerate(examples):
         by_source[e.source].append(i)
+    report = bool(os.environ.get("FIREBREAK_PROGRESS"))
+    done = 0
     for source, idxs in by_source.items():
         for k in range(0, len(idxs), batch_size):
             chunk = idxs[k : k + batch_size]
@@ -127,6 +130,9 @@ def score_examples(
             for i, v in zip(chunk, verdicts, strict=True):
                 scores[i] = v.score
                 latencies.append(per)
+            done += len(chunk)
+            if report and (done // batch_size) % 10 == 0:
+                print(f"  прогресс {done}/{len(examples)}", flush=True)
     return scores, latencies
 
 

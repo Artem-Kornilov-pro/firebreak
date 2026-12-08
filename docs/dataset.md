@@ -7,6 +7,7 @@
 ```bash
 uv run python scripts/build_dataset.py                                   # только синтетика, без сети
 uv run python scripts/build_dataset.py --public deepset safeguard jackhhao   # + публичные датасеты с HF
+uv run python scripts/build_dataset.py --augment 300 --public deepset safeguard jackhhao --bipia-train 2   # итоговый
 ```
 
 Результат: `data/processed/{train,test}.jsonl` и `stats.json`. Генерация детерминирована (`--seed`).

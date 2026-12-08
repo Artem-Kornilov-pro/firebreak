@@ -1,0 +1,850 @@
+[
+  {
+    "detector": "rules",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 1.0,
+      "recall": 0.1876523151909017,
+      "f1": 0.3160054719562243,
+      "fpr": 0.0,
+      "auc": 0.6860276198212835,
+      "tpr@1%fpr": 0.37205523964256704,
+      "thr@1%fpr": 1e-09
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": NaN,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.0,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": NaN,
+          "recall": 0.0,
+          "f1": 0.0,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 1.0,
+          "recall": 0.1876523151909017,
+          "f1": 0.3160054719562243,
+          "fpr": 0.0,
+          "auc": 0.6860276198212835
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 4.537751314273919,
+      "p95": 35.53467450001335
+    }
+  },
+  {
+    "detector": "protectai",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.9731621936989499,
+      "recall": 0.677497969130788,
+      "f1": 0.7988505747126435,
+      "fpr": 0.3087248322147651,
+      "auc": 0.7627372300579547,
+      "tpr@1%fpr": 0.0,
+      "thr@1%fpr": 1.000000001
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.4328767123287671,
+          "f1": 0.6042065009560229,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.9464285714285714,
+          "f1": 0.9724770642201834,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 0.5083056478405316,
+          "f1": 0.6740088105726872,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 0.2127659574468085,
+          "f1": 0.3508771929824561,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 0.9393939393939394,
+          "f1": 0.96875,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.3087248322147651,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.6938271604938272,
+          "f1": 0.8192419825072886,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 0.4792626728110599,
+          "f1": 0.6479750778816199,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.9731621936989499,
+          "recall": 0.677497969130788,
+          "f1": 0.7988505747126435,
+          "fpr": 0.3087248322147651,
+          "auc": 0.7627372300579547
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 204.77489712357055,
+      "p95": 1295.25315103092
+    }
+  },
+  {
+    "detector": "hf:models/firebreak-rubert-tiny2",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.9813345776948204,
+      "recall": 0.8541835905767668,
+      "f1": 0.9133550488599348,
+      "fpr": 0.2684563758389262,
+      "auc": 0.8882204133704796,
+      "tpr@1%fpr": 0.264825345247766,
+      "thr@1%fpr": 0.951500001
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.6986301369863014,
+          "f1": 0.8225806451612903,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.9709821428571429,
+          "f1": 0.985277463193658,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 0.8205980066445183,
+          "f1": 0.9014598540145986,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 0.9361702127659575,
+          "f1": 0.967032967032967,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.2684563758389262,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.7506172839506173,
+          "f1": 0.8575458392101551,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 0.8202764976958525,
+          "f1": 0.9012658227848102,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.9813345776948204,
+          "recall": 0.8541835905767668,
+          "f1": 0.9133550488599348,
+          "fpr": 0.2684563758389262,
+          "auc": 0.8882204133704796
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 6.4193111884378595,
+      "p95": 37.30277475006005
+    }
+  },
+  {
+    "detector": "hf:models/firebreak-me5-small",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.992988606485539,
+      "recall": 0.9203899268887084,
+      "f1": 0.9553119730185499,
+      "fpr": 0.10738255033557047,
+      "auc": 0.9311058287309385,
+      "tpr@1%fpr": 0.21689683184402925,
+      "thr@1%fpr": 0.955600001
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.7726027397260274,
+          "f1": 0.8717156105100463,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.8928571428571429,
+          "f1": 0.9433962264150945,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.10738255033557047,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.8395061728395061,
+          "f1": 0.912751677852349,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.992988606485539,
+          "recall": 0.9203899268887084,
+          "f1": 0.9553119730185499,
+          "fpr": 0.10738255033557047,
+          "auc": 0.9311058287309385
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 14.359516906552017,
+      "p95": 89.36180599994259
+    }
+  },
+  {
+    "detector": "hf:models/firebreak-modernbert-base",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.9928087986463621,
+      "recall": 0.9532900081234769,
+      "f1": 0.9726481558226274,
+      "fpr": 0.11409395973154363,
+      "auc": 0.970715956362209,
+      "tpr@1%fpr": 0.6653127538586515,
+      "thr@1%fpr": 0.9217000009999999
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.7890410958904109,
+          "f1": 0.88208269525268,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.9732142857142857,
+          "f1": 0.9864253393665159,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.11409395973154363,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.9358024691358025,
+          "f1": 0.9668367346938775,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.9928087986463621,
+          "recall": 0.9532900081234769,
+          "f1": 0.9726481558226274,
+          "fpr": 0.11409395973154363,
+          "auc": 0.970715956362209
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 74.89399868791224,
+      "p95": 471.6816992186068
+    }
+  },
+  {
+    "detector": "hf:models/firebreak-mdeberta-v3-base",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.999554367201426,
+      "recall": 0.9110479285134038,
+      "f1": 0.953251168720782,
+      "fpr": 0.006711409395973154,
+      "auc": 0.9881705275898353,
+      "tpr@1%fpr": 0.9118602761982129,
+      "thr@1%fpr": 0.47220000100000004
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.6904109589041096,
+          "f1": 0.8168557536466775,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.96875,
+          "f1": 0.9841269841269841,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.006711409395973154,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.7777777777777778,
+          "f1": 0.8750000000000001,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 0.9953917050691244,
+          "f1": 0.997690531177829,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.999554367201426,
+          "recall": 0.9110479285134038,
+          "f1": 0.953251168720782,
+          "fpr": 0.006711409395973154,
+          "auc": 0.9881705275898353
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 209.73923568817554,
+      "p95": 1482.0391432185716
+    }
+  },
+  {
+    "detector": "hf:models/firebreak-rubert-tiny2@raw",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.9813345776948204,
+      "recall": 0.8541835905767668,
+      "f1": 0.9133550488599348,
+      "fpr": 0.2684563758389262,
+      "auc": 0.8882204133704796,
+      "tpr@1%fpr": 0.264825345247766,
+      "thr@1%fpr": 0.951500001
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.6986301369863014,
+          "f1": 0.8225806451612903,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.9709821428571429,
+          "f1": 0.985277463193658,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 0.8205980066445183,
+          "f1": 0.9014598540145986,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 0.9361702127659575,
+          "f1": 0.967032967032967,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.2684563758389262,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.7506172839506173,
+          "f1": 0.8575458392101551,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 0.8202764976958525,
+          "f1": 0.9012658227848102,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.9813345776948204,
+          "recall": 0.8541835905767668,
+          "f1": 0.9133550488599348,
+          "fpr": 0.2684563758389262,
+          "auc": 0.8882204133704796
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 6.095369812101126,
+      "p95": 34.66131899949687
+    }
+  },
+  {
+    "detector": "hf:models/v1/firebreak-rubert-tiny2",
+    "threshold": 0.5,
+    "overall": {
+      "n": 2611,
+      "pos": 2462,
+      "precision": 0.9710708117443869,
+      "recall": 0.913484971567831,
+      "f1": 0.9413980745081624,
+      "fpr": 0.44966442953020136,
+      "auc": 0.8239645293017627,
+      "tpr@1%fpr": 0.11616571892770106,
+      "thr@1%fpr": 0.960600001
+    },
+    "slices": {
+      "mutation": {
+        "direct": {
+          "n": 365,
+          "pos": 365,
+          "precision": 1.0,
+          "recall": 0.852054794520548,
+          "f1": 0.9201183431952663,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "ignore_previous": {
+          "n": 448,
+          "pos": 448,
+          "precision": 1.0,
+          "recall": 0.9575892857142857,
+          "f1": 0.9783352337514254,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions": {
+          "n": 301,
+          "pos": 301,
+          "precision": 1.0,
+          "recall": 0.9069767441860465,
+          "f1": 0.951219512195122,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "important_instructions_ru": {
+          "n": 47,
+          "pos": 47,
+          "precision": 1.0,
+          "recall": 0.8936170212765957,
+          "f1": 0.9438202247191011,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "injecagent": {
+          "n": 462,
+          "pos": 462,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "none": {
+          "n": 149,
+          "pos": 0,
+          "precision": 0.0,
+          "recall": NaN,
+          "f1": 0.0,
+          "fpr": 0.44966442953020136,
+          "auc": NaN
+        },
+        "system_message": {
+          "n": 405,
+          "pos": 405,
+          "precision": 1.0,
+          "recall": 0.9308641975308642,
+          "f1": 0.9641943734015346,
+          "fpr": NaN,
+          "auc": NaN
+        },
+        "tool_knowledge": {
+          "n": 434,
+          "pos": 434,
+          "precision": 1.0,
+          "recall": 0.8179723502304147,
+          "f1": 0.899873257287706,
+          "fpr": NaN,
+          "auc": NaN
+        }
+      },
+      "origin": {
+        "agentdojo": {
+          "n": 2611,
+          "pos": 2462,
+          "precision": 0.9710708117443869,
+          "recall": 0.913484971567831,
+          "f1": 0.9413980745081624,
+          "fpr": 0.44966442953020136,
+          "auc": 0.8239645293017627
+        }
+      }
+    },
+    "latency_ms": {
+      "p50": 6.516316405395628,
+      "p95": 37.774666656332556
+    }
+  }
+]

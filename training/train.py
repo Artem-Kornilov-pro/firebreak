@@ -172,9 +172,16 @@ def main() -> None:
     )
 
     tokenizer = AutoTokenizer.from_pretrained(cfg["model"])
+    # dtype=float32 обязательно: transformers 5 по умолчанию грузит веса в том типе, в котором они
+    # сохранены, а mdeberta-v3-base лежит в fp16. AdamW на fp16-весах после первого же шага даёт NaN.
     model = AutoModelForSequenceClassification.from_pretrained(
-        cfg["model"], num_labels=2, id2label=ID2LABEL, label2id={v: k for k, v in ID2LABEL.items()}
-    ).to(device)
+        cfg["model"], num_labels=2, id2label=ID2LABEL, label2id={v: k for k, v in ID2LABEL.items()},
+        dtype=torch.float32,
+    ).to(device)  # fmt: skip
+    if cfg.get("gradient_checkpointing"):
+        # Активации пересчитываются на обратном проходе: в разы меньше памяти, ~30% дольше.
+        # Нужно для mdeberta-v3-base на 16 ГБ общей памяти Apple Silicon.
+        model.gradient_checkpointing_enable()
 
     max_len, stride = cfg.get("max_length", 512), cfg.get("stride", 64)
     train_feats = encode(tokenizer, train_ex, max_len, stride)

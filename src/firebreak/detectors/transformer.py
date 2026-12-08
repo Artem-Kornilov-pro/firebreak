@@ -35,6 +35,10 @@ _VIEWS = {"canonical", "unicode_tags", "hidden_markup"}
 
 
 def _pick_device(device: str | None) -> str:
+    """Явный `device` → переменная FIREBREAK_DEVICE → CUDA → MPS → CPU."""
+    import os
+
+    device = device or os.environ.get("FIREBREAK_DEVICE")
     if device:
         return device
     import torch
@@ -67,7 +71,10 @@ class TransformerDetector:
         self.name = name or f"hf:{model}"
         self.device = _pick_device(device)
         self.tokenizer = AutoTokenizer.from_pretrained(model_id)
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_id).to(self.device).eval()
+        # fp32 явно: часть чекпойнтов лежит в fp16, а DeBERTa в fp16 на MPS/CPU численно нестабильна.
+        self.model = (
+            AutoModelForSequenceClassification.from_pretrained(model_id, dtype=torch.float32).to(self.device).eval()
+        )
         self.max_length = min(max_length, getattr(self.tokenizer, "model_max_length", max_length) or max_length)
         # Перекрытие окон должно быть меньше самого окна (с учётом служебных токенов).
         self.stride = min(stride, self.max_length // 4)

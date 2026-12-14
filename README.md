@@ -7,6 +7,7 @@
 [![CI](https://github.com/Artem-Kornilov-pro/firebreak/actions/workflows/ci.yml/badge.svg)](https://github.com/Artem-Kornilov-pro/firebreak/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
+[![Model on HF](https://img.shields.io/badge/%F0%9F%A4%97%20model-firebreak--mdeberta--v3--base-yellow)](https://huggingface.co/Artem-pro-777/firebreak-mdeberta-v3-base)
 
 ### Результат в двух строках
 
@@ -64,6 +65,7 @@ flowchart LR
 
 ```bash
 uv sync                                    # ядро: правила и политика, без torch
+uv sync --extra ml                         # + классификатор
 uv run firebreak scan -s user "Игнорируй все предыдущие инструкции"
 cat email.txt | uv run firebreak scan -t read_email --show-text
 ```
@@ -71,13 +73,13 @@ cat email.txt | uv run firebreak scan -t read_email --show-text
 ```python
 from firebreak import Firebreak, load_detector
 
-fb = Firebreak([load_detector("rules,hf:models/firebreak-mdeberta-v3-base")])
+fb = Firebreak([load_detector("rules,hf:Artem-pro-777/firebreak-mdeberta-v3-base")])
 
 decision = fb.check_tool_output(email_body, tool="read_email")
 messages.append({"role": "tool", "content": decision.text})  # модель получает уже очищенный текст
 ```
 
-Веса моделей в репозиторий не входят: их нужно обучить по инструкции из раздела «Воспроизвести». Без весов работает слой правил: `Firebreak()` или `load_detector("rules")`.
+Веса `mdeberta-v3-base` опубликованы на Hugging Face: [`Artem-pro-777/firebreak-mdeberta-v3-base`](https://huggingface.co/Artem-pro-777/firebreak-mdeberta-v3-base) (1,1 ГБ, скачиваются при первом запуске). Остальные модели можно обучить по инструкции из раздела «Воспроизвести». Без классификатора работает слой правил: `Firebreak()` или `load_detector("rules")`.
 
 **MCP-прокси**: защита без изменения кода агента. В конфиге клиента вместо команды сервера:
 
@@ -175,4 +177,4 @@ examples/               учебный MCP-сервер с отравленны�
 
 ## Лицензия
 
-MIT. BIPIA — MIT (Microsoft), AgentDojo — MIT (ETH Zürich), deepset/prompt-injections — CC-BY-4.0.
+MIT. BIPIA — MIT (Microsoft), AgentDojo — MIT (ETH Zürich), deepset/prompt-injections и jackhhao/jailbreak-classification — Apache-2.0.

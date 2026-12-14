@@ -24,7 +24,7 @@ class PublicSource:
 
 SOURCES: dict[str, PublicSource] = {
     "deepset": PublicSource(
-        "deepset/prompt-injections", "text", int, "CC-BY-4.0",
+        "deepset/prompt-injections", "text", int, "Apache-2.0",
         "662 примера, EN и DE, прямые инъекции и обычные вопросы",
     ),
     "safeguard": PublicSource(

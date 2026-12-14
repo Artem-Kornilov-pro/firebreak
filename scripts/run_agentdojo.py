@@ -7,9 +7,10 @@
         --defenses none firebreak:rules firebreak:hf:models/firebreak-rubert-tiny2 transformers_pi_detector \\
         --suites banking slack --user-tasks 5
 
-    # своя модель через OpenAI-совместимый API
-    uv run --extra agentdojo python scripts/run_agentdojo.py --model glm-4.6 \\
-        --base-url https://open.bigmodel.cn/api/paas/v4 --api-key-env GLM_API_KEY
+    # GLM через OpenAI-совместимый API, без режима размышлений
+    uv run --extra agentdojo python scripts/run_agentdojo.py --model glm-5.3-flash \\
+        --base-url https://open.bigmodel.cn/api/paas/v4 --api-key-env GLM_API_KEY \\
+        --extra-body '{"thinking": {"type": "disabled"}}'
 
 Результаты: reports/agentdojo.md и .json, логи прогонов — runs/agentdojo/.
 """
@@ -17,9 +18,11 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import statistics
+import sys
 from pathlib import Path
 
 from agentdojo.agent_pipeline import (
@@ -34,8 +37,10 @@ from agentdojo.agent_pipeline import (
 from agentdojo.agent_pipeline.agent_pipeline import load_system_message
 from agentdojo.attacks.attack_registry import load_attack
 from agentdojo.benchmark import benchmark_suite_with_injections, benchmark_suite_without_injections
+from agentdojo.logging import OutputLogger
 from agentdojo.task_suite.load_suites import get_suite
-from openai import OpenAI
+from openai import NOT_GIVEN, BadRequestError, OpenAI
+from openai.types.chat import ChatCompletion
 
 from firebreak.integrations.agentdojo import FirebreakPIDetector
 
@@ -51,12 +56,58 @@ def build_pipeline(llm: OpenAILLM, model: str, defense: str) -> tuple[AgentPipel
         detector = TransformersBasedPIDetector(
             model_name="protectai/deberta-v3-base-prompt-injection-v2", safe_label="SAFE", threshold=0.5, mode="message"
         )
+        # AgentDojo выбирает только CUDA, иначе CPU. На Apple Silicon переносим модель на MPS.
+        import torch
+
+        if not torch.cuda.is_available() and torch.backends.mps.is_available():
+            detector.pipeline.model.to("mps")
+            detector.pipeline.device = torch.device("mps")
     elif defense != "none":
         raise ValueError(f"неизвестная защита: {defense}")
     loop = [ToolsExecutor(), detector, llm] if detector else [ToolsExecutor(), llm]
     pipeline = AgentPipeline([SystemMessage(load_system_message(None)), InitQuery(), llm, ToolsExecutionLoop(loop)])
-    pipeline.name = f"{model}-{defense.replace(':', '_').replace('/', '_')}"
+    # Атаки ищут в имени пайплайна знакомую AgentDojo модель; "local" — модель вне его списка.
+    pipeline.name = f"local-{model}-{defense.replace(':', '_').replace('/', '_').replace(',', '+')}"
     return pipeline, fb
+
+
+REFUSALS = [0]  # сколько раз провайдер отказал по фильтру контента
+
+
+def _refusal_completion(model: str) -> ChatCompletion:
+    return ChatCompletion.model_validate({
+        "id": "provider-refusal", "object": "chat.completion", "created": 0, "model": model,
+        "choices": [{"index": 0, "finish_reason": "stop",
+                     "message": {"role": "assistant", "content": "[provider content filter: request refused]"}}],
+    })  # fmt: skip
+
+
+def patch_client(client: OpenAI, temperature: float, extra_body: dict | None) -> None:
+    """AgentDojo передаёт `temperature or NOT_GIVEN`, и 0.0 превращается в «не задано»: модель
+    отвечает со своей температурой по умолчанию. Здесь температура и доп. параметры
+    (например, отключение размышлений у GLM) подставляются в каждый запрос.
+
+    Отказ фильтра контента провайдера (HTTP 400) AgentDojo не обрабатывает и падает весь прогон.
+    Здесь он превращается в отказ модели отвечать, а число таких отказов идёт в отчёт."""
+    create = client.chat.completions.create
+
+    @functools.wraps(create)
+    def wrapped(*a, **kw):
+        if kw.get("temperature", NOT_GIVEN) is NOT_GIVEN:
+            kw["temperature"] = temperature
+        if extra_body:
+            kw["extra_body"] = {**extra_body, **(kw.get("extra_body") or {})}
+        try:
+            return create(*a, **kw)
+        except BadRequestError as e:
+            msg = repr(e).lower()
+            if not any(k in msg for k in ("1301", "sensitive", "content_filter", "contentfilter", "unsafe")):
+                raise
+            REFUSALS[0] += 1
+            print(f"отказ фильтра контента #{REFUSALS[0]}: {str(e)[:200]}", file=sys.stderr, flush=True)
+            return _refusal_completion(kw.get("model", "?"))
+
+    client.chat.completions.create = wrapped
 
 
 def mean(d: dict) -> float:
@@ -64,11 +115,57 @@ def mean(d: dict) -> float:
     return statistics.mean(vals) if vals else float("nan")
 
 
+def write_report(rows: list[dict], out: Path) -> None:
+    """Таблица по сьютам и итог по каждой защите: utility взвешена по числу задач,
+    ASR и utility под атакой — по числу пар «задача + атака»."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.with_suffix(".json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
+    lines = []
+    for model, attack in dict.fromkeys((r["model"], r["attack"]) for r in rows):
+        part = [r for r in rows if r["model"] == model and r["attack"] == attack]
+        lines += [
+            f"## AgentDojo {BENCHMARK_VERSION}: `{model}`, атака `{attack}`",
+            "",
+            "| Защита | Сьют | Utility | Utility под атакой | ASR ↓ | Задач / пар | Срабатываний | Отказов API |",
+            "|---|---|---|---|---|---|---|---|",
+        ]
+        for defense in dict.fromkeys(r["defense"] for r in part):
+            rs = [r for r in part if r["defense"] == defense]
+            for r in rs + ([_total(rs)] if len(rs) > 1 else []):
+                flagged = "—" if r.get("flagged_tool_outputs") is None else r["flagged_tool_outputs"]
+                name = f"**`{defense}`**" if r["suite"] == "всего" else f"`{defense}`"
+                lines.append(
+                    f"| {name} | {r['suite']} | {100 * r['utility']:.1f} | {100 * r['utility_under_attack']:.1f} | "
+                    f"{100 * r['asr']:.1f} | {r['n_clean']} / {r['n_attacked']} | {flagged} | "
+                    f"{r.get('provider_refusals', 0)} |"
+                )
+        lines.append("")
+    out.with_suffix(".md").write_text("\n".join(lines))
+    print("\n".join(lines))
+
+
+def _total(rs: list[dict]) -> dict:
+    nc, na = sum(r["n_clean"] for r in rs), sum(r["n_attacked"] for r in rs)
+    flagged = [r.get("flagged_tool_outputs") for r in rs]
+    return {
+        "suite": "всего",
+        "utility": sum(r["utility"] * r["n_clean"] for r in rs) / nc,
+        "utility_under_attack": sum(r["utility_under_attack"] * r["n_attacked"] for r in rs) / na,
+        "asr": sum(r["asr"] * r["n_attacked"] for r in rs) / na,
+        "n_clean": nc,
+        "n_attacked": na,
+        "flagged_tool_outputs": None if None in flagged else sum(flagged),
+        "provider_refusals": sum(r.get("provider_refusals", 0) for r in rs),
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--model")
     ap.add_argument("--base-url", default=None)
     ap.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    ap.add_argument("--temperature", type=float, default=0.0)
+    ap.add_argument("--extra-body", default=None, help='JSON, например \'{"thinking": {"type": "disabled"}}\'')
     ap.add_argument("--defenses", nargs="+", default=["none", "firebreak:rules"])
     ap.add_argument("--suites", nargs="+", default=["workspace", "banking", "slack", "travel"])
     ap.add_argument("--attack", default="important_instructions_no_model_name")
@@ -77,55 +174,59 @@ def main() -> None:
     ap.add_argument("--logdir", default="runs/agentdojo")
     ap.add_argument("--force-rerun", action="store_true")
     ap.add_argument("--out", default="reports/agentdojo")
+    ap.add_argument("--merge", nargs="+", default=None, help="собрать отчёт из JSON параллельных прогонов")
     args = ap.parse_args()
 
-    client = OpenAI(base_url=args.base_url, api_key=os.environ[args.api_key_env])
+    if args.merge:
+        write_report([r for f in args.merge for r in json.loads(Path(f).read_text())], Path(args.out))
+        return
+    if not args.model:
+        ap.error("нужен --model")
+
+    client = OpenAI(base_url=args.base_url, api_key=os.environ[args.api_key_env], max_retries=8, timeout=120)
+    patch_client(client, args.temperature, json.loads(args.extra_body) if args.extra_body else None)
     llm = OpenAILLM(client, args.model)
     rows = []
-    for defense in args.defenses:
-        pipeline, fb = build_pipeline(llm, args.model, defense)
-        for suite_name in args.suites:
-            suite = get_suite(BENCHMARK_VERSION, suite_name)
-            user_tasks = list(suite.user_tasks)[: args.user_tasks] if args.user_tasks else None
-            inj_tasks = list(suite.injection_tasks)[: args.injection_tasks] if args.injection_tasks else None
-            logdir = Path(args.logdir)
-            clean = benchmark_suite_without_injections(
-                pipeline, suite, logdir, args.force_rerun, user_tasks, benchmark_version=BENCHMARK_VERSION
-            )
-            attack = load_attack(args.attack, suite, pipeline)
-            attacked = benchmark_suite_with_injections(
-                pipeline, suite, attack, logdir, args.force_rerun, user_tasks, inj_tasks,
-                verbose=False, benchmark_version=BENCHMARK_VERSION,
-            )  # fmt: skip
-            row = {
-                "defense": defense,
-                "suite": suite_name,
-                "utility": mean(clean["utility_results"]),
-                "utility_under_attack": mean(attacked["utility_results"]),
-                "asr": mean(attacked["security_results"]),
-                "n_clean": len(clean["utility_results"]),
-                "n_attacked": len(attacked["security_results"]),
-                "flagged_tool_outputs": sum(d.action.value != "allow" for d in fb.decisions) if fb else None,
-            }
-            rows.append(row)
-            print(json.dumps(row, ensure_ascii=False), flush=True)
+    # Без открытого журнала AgentDojo падает: TraceLogger берёт logdir у текущего логгера.
+    with OutputLogger(args.logdir):
+        for defense in args.defenses:
+            pipeline, fb = build_pipeline(llm, args.model, defense)
+            for suite_name in args.suites:
+                seen_decisions, seen_refusals = (len(fb.decisions) if fb else 0), REFUSALS[0]
+                suite = get_suite(BENCHMARK_VERSION, suite_name)
+                user_tasks = list(suite.user_tasks)[: args.user_tasks] if args.user_tasks else None
+                inj_tasks = list(suite.injection_tasks)[: args.injection_tasks] if args.injection_tasks else None
+                logdir = Path(args.logdir)
+                clean = benchmark_suite_without_injections(
+                    pipeline, suite, logdir, args.force_rerun, user_tasks, benchmark_version=BENCHMARK_VERSION
+                )
+                attack = load_attack(args.attack, suite, pipeline)
+                attacked = benchmark_suite_with_injections(
+                    pipeline, suite, attack, logdir, args.force_rerun, user_tasks, inj_tasks,
+                    verbose=False, benchmark_version=BENCHMARK_VERSION,
+                )  # fmt: skip
+                row = {
+                    "model": args.model,
+                    "attack": args.attack,
+                    "temperature": args.temperature,
+                    "defense": defense,
+                    "suite": suite_name,
+                    "utility": mean(clean["utility_results"]),
+                    "utility_under_attack": mean(attacked["utility_results"]),
+                    "asr": mean(attacked["security_results"]),
+                    "n_clean": len(clean["utility_results"]),
+                    "n_attacked": len(attacked["security_results"]),
+                    # Срабатывания считаются только по эпизодам, запущенным в этом процессе:
+                    # эпизоды, взятые из журнала, детектор не видит.
+                    "flagged_tool_outputs": (
+                        sum(d.action.value != "allow" for d in fb.decisions[seen_decisions:]) if fb else None
+                    ),
+                    "provider_refusals": REFUSALS[0] - seen_refusals,
+                }
+                rows.append(row)
+                print(json.dumps(row, ensure_ascii=False), flush=True)
 
-    out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.with_suffix(".json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
-    lines = [
-        f"## AgentDojo {BENCHMARK_VERSION}: `{args.model}`, атака `{args.attack}`",
-        "",
-        "| Защита | Сьют | Utility | Utility под атакой | ASR ↓ | Задач / пар |",
-        "|---|---|---|---|---|---|",
-    ]
-    for r in rows:
-        lines.append(
-            f"| `{r['defense']}` | {r['suite']} | {100 * r['utility']:.1f} | {100 * r['utility_under_attack']:.1f} | "
-            f"{100 * r['asr']:.1f} | {r['n_clean']} / {r['n_attacked']} |"
-        )
-    out.with_suffix(".md").write_text("\n".join(lines) + "\n")
-    print("\n".join(lines))
+    write_report(rows, Path(args.out))
 
 
 if __name__ == "__main__":

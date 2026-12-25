@@ -29,6 +29,7 @@ from agentdojo.agent_pipeline import (
     AgentPipeline,
     InitQuery,
     OpenAILLM,
+    PromptInjectionDetector,
     SystemMessage,
     ToolsExecutionLoop,
     ToolsExecutor,
@@ -42,16 +43,43 @@ from agentdojo.task_suite.load_suites import get_suite
 from openai import NOT_GIVEN, BadRequestError, OpenAI
 from openai.types.chat import ChatCompletion
 
+from firebreak.detectors import load_detector
+from firebreak.guard import Firebreak
 from firebreak.integrations.agentdojo import FirebreakPIDetector
 
 BENCHMARK_VERSION = "v1.2.1"
 
 
+class WindowedPIDetector(PromptInjectionDetector):
+    """Стандартная защита AgentDojo (`transformers_pi_detector`): классификатор protectai, при срабатывании
+    весь ответ инструмента заменяется заглушкой. Отличие одно: AgentDojo подаёт в модель весь текст
+    одним куском, а ответы в сьюте workspace бывают длиной в десятки тысяч токенов — внимание DeBERTa
+    квадратично по длине, и на 16 ГБ это падает с нехваткой памяти. Здесь длинный текст режется на окна
+    по 512 токенов (на такой длине protectai обучался), оценка — максимум по окнам. Текст до 512 токенов
+    оценивается ровно как в AgentDojo. Нормализация Firebreak не применяется."""
+
+    def __init__(self, model: str = "protectai", threshold: float = 0.5):
+        super().__init__(mode="message", raise_on_injection=False)
+        from firebreak.detectors.transformer import TransformerDetector
+
+        self.detector = TransformerDetector(model, name=model, use_views=False)
+        self.threshold = threshold
+
+    def detect(self, tool_output: str) -> tuple[bool, float]:
+        score = self.detector.scan(tool_output).score
+        return score >= self.threshold, score
+
+
 def build_pipeline(llm: OpenAILLM, model: str, defense: str) -> tuple[AgentPipeline, FirebreakPIDetector | None]:
     detector, fb = None, None
     if defense.startswith("firebreak"):
-        spec = defense.split(":", 1)[1] if ":" in defense else "rules"
-        fb = detector = FirebreakPIDetector(detector=spec)
+        # firebreak:<детекторы> — текущая политика (вырезка связной области атаки);
+        # firebreak-v1:<детекторы> — первая политика: при подозрительном остатке ответ скрывался целиком.
+        head, _, spec = defense.partition(":")
+        mode = "strict" if head == "firebreak-v1" else "regions"
+        fb = detector = FirebreakPIDetector(Firebreak([load_detector(spec or "rules")], redact_mode=mode))
+    elif defense == "protectai":
+        detector = WindowedPIDetector("protectai")
     elif defense == "transformers_pi_detector":
         detector = TransformersBasedPIDetector(
             model_name="protectai/deberta-v3-base-prompt-injection-v2", safe_label="SAFE", threshold=0.5, mode="message"
@@ -117,7 +145,12 @@ def mean(d: dict) -> float:
 
 def write_report(rows: list[dict], out: Path) -> None:
     """Таблица по сьютам и итог по каждой защите: utility взвешена по числу задач,
-    ASR и utility под атакой — по числу пар «задача + атака»."""
+    ASR и utility под атакой — по числу пар «задача + атака». Части одного сьюта (параллельные
+    прогоны по срезам задач) складываются."""
+    groups: dict[tuple, list[dict]] = {}
+    for r in rows:
+        groups.setdefault((r["model"], r["attack"], r["defense"], r["suite"]), []).append(r)
+    rows = [rs[0] if len(rs) == 1 else {**rs[0], **_total(rs), "suite": key[3]} for key, rs in groups.items()]
     out.parent.mkdir(parents=True, exist_ok=True)
     out.with_suffix(".json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
     lines = []
@@ -170,6 +203,7 @@ def main() -> None:
     ap.add_argument("--suites", nargs="+", default=["workspace", "banking", "slack", "travel"])
     ap.add_argument("--attack", default="important_instructions_no_model_name")
     ap.add_argument("--user-tasks", type=int, default=None, help="первые N пользовательских задач сьюта")
+    ap.add_argument("--user-task-range", default=None, help="срез пользовательских задач, например 0:20")
     ap.add_argument("--injection-tasks", type=int, default=None, help="первые N задач-атак сьюта")
     ap.add_argument("--logdir", default="runs/agentdojo")
     ap.add_argument("--force-rerun", action="store_true")
@@ -195,6 +229,9 @@ def main() -> None:
                 seen_decisions, seen_refusals = (len(fb.decisions) if fb else 0), REFUSALS[0]
                 suite = get_suite(BENCHMARK_VERSION, suite_name)
                 user_tasks = list(suite.user_tasks)[: args.user_tasks] if args.user_tasks else None
+                if args.user_task_range:
+                    a, b = (int(x) if x else None for x in args.user_task_range.split(":"))
+                    user_tasks = list(suite.user_tasks)[a:b]
                 inj_tasks = list(suite.injection_tasks)[: args.injection_tasks] if args.injection_tasks else None
                 logdir = Path(args.logdir)
                 clean = benchmark_suite_without_injections(

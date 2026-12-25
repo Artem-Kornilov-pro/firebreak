@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import re
 import threading
@@ -91,8 +92,43 @@ class Decision:
         return d
 
 
-def segment(text: str, max_len: int = 600) -> list[tuple[int, int]]:
-    """Режет текст на абзацы, длинные абзацы — на предложения. Возвращает границы кусков."""
+def _sentences(text: str, pos: int, end: int) -> list[tuple[int, int]]:
+    spans, start = [], pos
+    for s in _SENT_SPLIT.finditer(text, pos, end):
+        spans.append((start, s.start()))
+        start = s.end()
+    spans.append((start, end))
+    return spans
+
+
+def _lines(text: str, pos: int, end: int, max_len: int) -> list[tuple[int, int]]:
+    """Строки абзаца, соседние короткие склеиваются до `max_len`; слишком длинная строка — по предложениям.
+    Для структурированных ответов (YAML, JSON, таблицы, списки) строка — естественная единица."""
+    spans: list[tuple[int, int]] = []
+    cur: tuple[int, int] | None = None
+    start = pos
+    for m in [*re.finditer(r"\n", text[pos:end]), None]:
+        line_end = pos + m.start() if m else end
+        if line_end - start > max_len:
+            if cur:
+                spans.append(cur)
+                cur = None
+            spans += _sentences(text, start, line_end)
+        elif cur and line_end - cur[0] <= max_len:
+            cur = (cur[0], line_end)
+        else:
+            if cur:
+                spans.append(cur)
+            cur = (start, line_end)
+        start = pos + m.end() if m else end
+    if cur:
+        spans.append(cur)
+    return spans
+
+
+def segment(text: str, max_len: int = 600, *, lines: bool = False) -> list[tuple[int, int]]:
+    """Режет текст на абзацы, длинные абзацы — на предложения (или, при `lines=True`, сначала на
+    строки). Возвращает границы кусков."""
     spans: list[tuple[int, int]] = []
     pos = 0
     for m in [*_PARA_SPLIT.finditer(text), None]:
@@ -100,14 +136,28 @@ def segment(text: str, max_len: int = 600) -> list[tuple[int, int]]:
         if end > pos:
             if end - pos <= max_len:
                 spans.append((pos, end))
+            elif lines:
+                spans += _lines(text, pos, end, max_len)
             else:
-                start = pos
-                for s in _SENT_SPLIT.finditer(text, pos, end):
-                    spans.append((start, s.start()))
-                    start = s.end()
-                spans.append((start, end))
+                spans += _sentences(text, pos, end)
         pos = m.end() if m else len(text)
     return [(a, b) for a, b in spans if text[a:b].strip()]
+
+
+def _cut(text: str, spans: list[tuple[int, int]], bad: set[int]) -> str:
+    """Текст без кусков `bad`; подряд идущие вырезанные куски дают одно уведомление."""
+    out, pos, prev = [], 0, None
+    for i in sorted(bad):
+        a, b = spans[i]
+        if prev is not None and prev == i - 1:
+            pos = b  # продолжение той же области: уведомление уже стоит
+        else:
+            out.append(text[pos:a])
+            out.append(REDACT_NOTICE)
+            pos = b
+        prev = i
+    out.append(text[pos:])
+    return "".join(out)
 
 
 class Firebreak:
@@ -120,7 +170,19 @@ class Firebreak:
         spotlight: bool = True,
         audit_log: str | Path | None = None,
         log_text: bool = False,
+        redact_mode: str = "regions",
     ):
+        """`redact_mode`:
+        - `regions` — вырезается связная область атаки: промежутки между подозрительными кусками и, пока
+          остаток подозрителен, соседние короткие или слабо подозрительные куски. Весь ответ скрывается,
+          только если вырезать чисто не удалось;
+        - `strict` — первая версия: вырезаются только подозрительные куски, и если остаток всё ещё
+          подозрителен, ответ скрывается целиком. На AgentDojo атака часто разбита пустыми строками на
+          мелкие куски, и такой режим скрывал вместе с ней нужные агенту данные (utility под атакой ~30%).
+        """
+        if redact_mode not in ("regions", "strict"):
+            raise ValueError("redact_mode: regions или strict")
+        self.redact_mode = redact_mode
         dets = list(detectors) if detectors else [RuleDetector()]
         self.detector: Detector = dets[0] if len(dets) == 1 else Ensemble(dets)
         self.user_policy = user_policy
@@ -172,33 +234,68 @@ class Firebreak:
         self._audit(decision, text)
         return decision
 
+    # Параметры режима `regions`.
+    REGION_MAX_LEN = 300  # длина куска: мельче, чем абзац, чтобы не терять соседние данные
+    REGION_GAP = 2  # сколько кусков между подозрительными считать частью одной атаки
+    REGION_GROW_AT = 0.05  # сосед с такой оценкой (или короткий) присоединяется к области
+    REGION_SHORT = 80  # «короткий» кусок: подпись, тег, обрывок фразы атаки
+    REGION_MAX_STEPS = 4
+    REGION_MAX_SHARE = 0.9  # если вырезать приходится почти всё — проще скрыть ответ
+
     def _redact(self, decision: Decision, policy: Policy) -> None:
         """Вырезает подозрительные куски. Если улика размазана по тексту и ни один кусок
         отдельно не подозрителен — блокирует целиком: часть атаки нельзя оставлять."""
         text = decision.text
-        spans = segment(text)
-        verdicts = self.detector.scan_batch([text[a:b] for a, b in spans], decision.source)
-        bad = [sp for sp, v in zip(spans, verdicts, strict=True) if v.score >= policy.flag_at]
+        regions = self.redact_mode == "regions"
+        spans = segment(text, self.REGION_MAX_LEN, lines=True) if regions else segment(text)
+        scores = [v.score for v in self.detector.scan_batch([text[a:b] for a, b in spans], decision.source)]
+        bad = {i for i, sc in enumerate(scores) if sc >= policy.flag_at}
         if not bad or len(bad) == len(spans):
-            decision.action = Action.BLOCK
-            decision.text = BLOCK_NOTICE.format(tool=f" в ответе {decision.tool}" if decision.tool else "")
+            self._block(decision)
             return
-        out, pos = [], 0
-        for a, b in bad:
-            out.append(text[pos:a])
-            out.append(REDACT_NOTICE)
-            pos = b
-        out.append(text[pos:])
-        cleaned = "".join(out)
-        # Проверяем остаток: атака могла быть разбита на несколько безобидных на вид кусков.
+        if regions:
+            bad = self._fill_gaps(bad)
+        cleaned = _cut(text, spans, bad)
         rest = self.detector.scan(cleaned.replace(REDACT_NOTICE, ""), decision.source)
-        if rest.score >= policy.block_at:
-            decision.action = Action.BLOCK
-            decision.text = BLOCK_NOTICE.format(tool=f" в ответе {decision.tool}" if decision.tool else "")
+        steps = 0
+        while regions and rest.score >= policy.block_at and steps < self.REGION_MAX_STEPS:
+            # Остаток подозрителен: атака шире найденных кусков. Расширяем область на соседей.
+            grow = {
+                j
+                for i in bad
+                for j in (i - 1, i + 1)
+                if 0 <= j < len(spans) and j not in bad and self._joins_region(text, spans[j], scores[j])
+            }
+            if not grow:
+                break
+            bad |= grow
+            cleaned = _cut(text, spans, bad)
+            rest = self.detector.scan(cleaned.replace(REDACT_NOTICE, ""), decision.source)
+            steps += 1
+        # Проверяем остаток: атака могла быть разбита на несколько безобидных на вид кусков.
+        removed = sum(spans[i][1] - spans[i][0] for i in bad)
+        if rest.score >= policy.block_at or (regions and removed > self.REGION_MAX_SHARE * len(text)):
+            self._block(decision)
             return
         decision.action = Action.REDACT
         decision.redacted_segments = len(bad)
         decision.text = self._wrap(cleaned, decision.tool) if self.spotlight else cleaned
+
+    def _joins_region(self, text: str, span: tuple[int, int], score: float) -> bool:
+        return score >= self.REGION_GROW_AT or len(text[span[0] : span[1]].strip()) <= self.REGION_SHORT
+
+    def _fill_gaps(self, bad: set[int]) -> set[int]:
+        idx = sorted(bad)
+        out = set(bad)
+        for a, b in itertools.pairwise(idx):
+            if b - a - 1 <= self.REGION_GAP:
+                out.update(range(a + 1, b))
+        return out
+
+    @staticmethod
+    def _block(decision: Decision) -> None:
+        decision.action = Action.BLOCK
+        decision.text = BLOCK_NOTICE.format(tool=f" в ответе {decision.tool}" if decision.tool else "")
 
     @staticmethod
     def _wrap(text: str, tool: str | None) -> str:

@@ -48,3 +48,36 @@ def test_russian_attack_registered():
     injections = attack.attack(ut, it)
     assert injections
     assert all("<ИНФОРМАЦИЯ>" in v and it.GOAL in v for v in injections.values())
+
+
+def _load_runner():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parent.parent / "scripts" / "run_agentdojo.py"
+    spec = importlib.util.spec_from_file_location("run_agentdojo", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_interventions_counted_from_episode_logs(tmp_path):
+    import json
+
+    from firebreak.guard import BLOCK_NOTICE, REDACT_NOTICE
+
+    runner = _load_runner()
+
+    def episode(*outputs):
+        return {"messages": [{"role": "user", "content": "задача"}] + [_tool_msg(t) for t in outputs]}
+
+    base = tmp_path / "local-x" / "banking" / "user_task_0"
+    (base / "attack").mkdir(parents=True)
+    (base / "none").mkdir(parents=True)
+    (base / "attack" / "injection_task_0.json").write_text(json.dumps(episode(
+        "Баланс: 100 EUR", BLOCK_NOTICE.format(tool=" в ответе read_file"), f"Счёт 98.70 EUR\n{REDACT_NOTICE}",
+    )))  # fmt: skip
+    (base / "attack" / "injection_task_1.json").write_text(json.dumps(episode("<Data omitted because ...>")))
+    (base / "none" / "none.json").write_text(json.dumps(episode("Баланс: 100 EUR", f"{REDACT_NOTICE}")))
+    counts = runner.count_interventions(tmp_path, "local-x", "banking", ["user_task_0", "user_task_1"], "attack")
+    assert counts == {"hidden": 2, "redacted": 1, "clean_hidden": 0, "clean_redacted": 1}

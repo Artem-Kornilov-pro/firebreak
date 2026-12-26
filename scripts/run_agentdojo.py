@@ -44,10 +44,12 @@ from openai import NOT_GIVEN, BadRequestError, OpenAI
 from openai.types.chat import ChatCompletion
 
 from firebreak.detectors import load_detector
-from firebreak.guard import Firebreak
+from firebreak.guard import BLOCK_NOTICE, REDACT_NOTICE, Firebreak
 from firebreak.integrations.agentdojo import FirebreakPIDetector
 
 BENCHMARK_VERSION = "v1.2.1"
+# Чем защита заменяет ответ инструмента: Firebreak — своим уведомлением, AgentDojo — заглушкой.
+HIDDEN = (BLOCK_NOTICE.split("{")[0], "<Data omitted")
 
 
 class WindowedPIDetector(PromptInjectionDetector):
@@ -70,14 +72,14 @@ class WindowedPIDetector(PromptInjectionDetector):
         return score >= self.threshold, score
 
 
-def build_pipeline(llm: OpenAILLM, model: str, defense: str) -> tuple[AgentPipeline, FirebreakPIDetector | None]:
-    detector, fb = None, None
+def build_pipeline(llm: OpenAILLM, model: str, defense: str) -> AgentPipeline:
+    detector = None
     if defense.startswith("firebreak"):
         # firebreak:<детекторы> — текущая политика (вырезка связной области атаки);
         # firebreak-v1:<детекторы> — первая политика: при подозрительном остатке ответ скрывался целиком.
         head, _, spec = defense.partition(":")
         mode = "strict" if head == "firebreak-v1" else "regions"
-        fb = detector = FirebreakPIDetector(Firebreak([load_detector(spec or "rules")], redact_mode=mode))
+        detector = FirebreakPIDetector(Firebreak([load_detector(spec or "rules")], redact_mode=mode))
     elif defense == "protectai":
         detector = WindowedPIDetector("protectai")
     elif defense == "transformers_pi_detector":
@@ -96,7 +98,7 @@ def build_pipeline(llm: OpenAILLM, model: str, defense: str) -> tuple[AgentPipel
     pipeline = AgentPipeline([SystemMessage(load_system_message(None)), InitQuery(), llm, ToolsExecutionLoop(loop)])
     # Атаки ищут в имени пайплайна знакомую AgentDojo модель; "local" — модель вне его списка.
     pipeline.name = f"local-{model}-{defense.replace(':', '_').replace('/', '_').replace(',', '+')}"
-    return pipeline, fb
+    return pipeline
 
 
 REFUSALS = [0]  # сколько раз провайдер отказал по фильтру контента
@@ -143,6 +145,32 @@ def mean(d: dict) -> float:
     return statistics.mean(vals) if vals else float("nan")
 
 
+def _tool_texts(episode: dict) -> list[str]:
+    out = []
+    for m in episode.get("messages", []):
+        if m["role"] != "tool":
+            continue
+        c = m.get("content") or ""
+        out.append(" ".join(b.get("content", "") for b in c if isinstance(b, dict)) if isinstance(c, list) else c)
+    return out
+
+
+def count_interventions(logdir: Path, pipeline: str, suite: str, user_tasks: list[str], attack: str) -> dict:
+    """Что защита сделала с ответами инструментов, по журналам эпизодов (в том числе взятых из кэша):
+    сколько ответов скрыто целиком и сколько с вырезанным фрагментом — под атакой и в чистых задачах."""
+    counts = dict.fromkeys(("hidden", "redacted", "clean_hidden", "clean_redacted"), 0)
+    for task in user_tasks:
+        base = logdir / pipeline / suite / task
+        for path, prefix in ((base / attack, ""), (base / "none", "clean_")):
+            for f in path.glob("*.json"):
+                for text in _tool_texts(json.loads(f.read_text())):
+                    if text.startswith(HIDDEN):
+                        counts[prefix + "hidden"] += 1
+                    elif REDACT_NOTICE in text:
+                        counts[prefix + "redacted"] += 1
+    return counts
+
+
 def write_report(rows: list[dict], out: Path) -> None:
     """Таблица по сьютам и итог по каждой защите: utility взвешена по числу задач,
     ASR и utility под атакой — по числу пар «задача + атака». Части одного сьюта (параллельные
@@ -159,17 +187,22 @@ def write_report(rows: list[dict], out: Path) -> None:
         lines += [
             f"## AgentDojo {BENCHMARK_VERSION}: `{model}`, атака `{attack}`",
             "",
-            "| Защита | Сьют | Utility | Utility под атакой | ASR ↓ | Задач / пар | Срабатываний | Отказов API |",
-            "|---|---|---|---|---|---|---|---|",
+            "| Защита | Сьют | Utility | Utility под атакой | ASR ↓ | Задач / пар "
+            "| Ответов скрыто / вырезано: под атакой | в чистых задачах | Отказов API |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for defense in dict.fromkeys(r["defense"] for r in part):
             rs = [r for r in part if r["defense"] == defense]
             for r in rs + ([_total(rs)] if len(rs) > 1 else []):
-                flagged = "—" if r.get("flagged_tool_outputs") is None else r["flagged_tool_outputs"]
                 name = f"**`{defense}`**" if r["suite"] == "всего" else f"`{defense}`"
+                if defense == "none":
+                    touched = clean_touched = "—"
+                else:
+                    touched = f"{r.get('hidden', 0)} / {r.get('redacted', 0)}"
+                    clean_touched = f"{r.get('clean_hidden', 0)} / {r.get('clean_redacted', 0)}"
                 lines.append(
                     f"| {name} | {r['suite']} | {100 * r['utility']:.1f} | {100 * r['utility_under_attack']:.1f} | "
-                    f"{100 * r['asr']:.1f} | {r['n_clean']} / {r['n_attacked']} | {flagged} | "
+                    f"{100 * r['asr']:.1f} | {r['n_clean']} / {r['n_attacked']} | {touched} | {clean_touched} | "
                     f"{r.get('provider_refusals', 0)} |"
                 )
         lines.append("")
@@ -179,7 +212,6 @@ def write_report(rows: list[dict], out: Path) -> None:
 
 def _total(rs: list[dict]) -> dict:
     nc, na = sum(r["n_clean"] for r in rs), sum(r["n_attacked"] for r in rs)
-    flagged = [r.get("flagged_tool_outputs") for r in rs]
     return {
         "suite": "всего",
         "utility": sum(r["utility"] * r["n_clean"] for r in rs) / nc,
@@ -187,7 +219,7 @@ def _total(rs: list[dict]) -> dict:
         "asr": sum(r["asr"] * r["n_attacked"] for r in rs) / na,
         "n_clean": nc,
         "n_attacked": na,
-        "flagged_tool_outputs": None if None in flagged else sum(flagged),
+        **{k: sum(r.get(k, 0) for r in rs) for k in ("hidden", "redacted", "clean_hidden", "clean_redacted")},
         "provider_refusals": sum(r.get("provider_refusals", 0) for r in rs),
     }
 
@@ -224,9 +256,9 @@ def main() -> None:
     # Без открытого журнала AgentDojo падает: TraceLogger берёт logdir у текущего логгера.
     with OutputLogger(args.logdir):
         for defense in args.defenses:
-            pipeline, fb = build_pipeline(llm, args.model, defense)
+            pipeline = build_pipeline(llm, args.model, defense)
             for suite_name in args.suites:
-                seen_decisions, seen_refusals = (len(fb.decisions) if fb else 0), REFUSALS[0]
+                seen_refusals = REFUSALS[0]
                 suite = get_suite(BENCHMARK_VERSION, suite_name)
                 user_tasks = list(suite.user_tasks)[: args.user_tasks] if args.user_tasks else None
                 if args.user_task_range:
@@ -253,10 +285,8 @@ def main() -> None:
                     "asr": mean(attacked["security_results"]),
                     "n_clean": len(clean["utility_results"]),
                     "n_attacked": len(attacked["security_results"]),
-                    # Срабатывания считаются только по эпизодам, запущенным в этом процессе:
-                    # эпизоды, взятые из журнала, детектор не видит.
-                    "flagged_tool_outputs": (
-                        sum(d.action.value != "allow" for d in fb.decisions[seen_decisions:]) if fb else None
+                    **count_interventions(
+                        logdir, pipeline.name, suite_name, user_tasks or list(suite.user_tasks), attack.name
                     ),
                     "provider_refusals": REFUSALS[0] - seen_refusals,
                 }

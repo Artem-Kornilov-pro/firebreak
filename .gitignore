@@ -13,6 +13,7 @@ data/raw/
 data/processed*/
 models/
 runs/
+reports/agentdojo_live_parts/
 wandb/
 *.safetensors
 *.bin
